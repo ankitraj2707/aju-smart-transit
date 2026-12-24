@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
+  Bell,
   Bus,
   LayoutDashboard,
   Map,
@@ -23,6 +24,7 @@ const adminNav = [
   { to: "/admin/drivers", label: "Drivers", icon: UserPlus },
   { to: "/admin/buses", label: "Buses", icon: Bus },
   { to: "/admin/routes", label: "Routes & Stops", icon: Route },
+  { to: "/admin/alerts", label: "Alerts & SOS", icon: Bell },
 ];
 
 export default function DashboardLayout() {

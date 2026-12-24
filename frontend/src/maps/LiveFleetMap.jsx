@@ -1,40 +1,68 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  CircleMarker,
-  MapContainer,
-  Marker,
-  Polyline,
-  Popup,
-  TileLayer,
-} from "react-leaflet";
-import L from "leaflet";
+  CircleF,
+  GoogleMap,
+  InfoWindowF,
+  MarkerF,
+  PolylineF,
+  useJsApiLoader,
+} from "@react-google-maps/api";
 import { io } from "socket.io-client";
-import { Clock, Navigation, Route } from "lucide-react";
+import {
+  Clock,
+  Crosshair,
+  Layers,
+  MapPin,
+  Navigation,
+  Route,
+} from "lucide-react";
 import api from "../services/api";
-import "leaflet/dist/leaflet.css";
 
-// Fix default Leaflet marker icons in Vite builds
-import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
-import markerIcon from "leaflet/dist/images/marker-icon.png";
-import markerShadow from "leaflet/dist/images/marker-shadow.png";
+// Exact coordinates for Arka Jain University (Jamshedpur, Jharkhand)
+const AJU_CAMPUS_CENTER = { lat: 22.8433735, lng: 86.1024889 };
 
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: markerIcon2x,
-  iconUrl: markerIcon,
-  shadowUrl: markerShadow,
-});
+// 312/A, opp. Kerala Public School, Mohanpur, Gamharia 832108
+const GAMHARIA_LOCATION = {
+  position: { lat: 22.8206, lng: 86.0964 },
+  label: "312/A, Opposite Kerala Public School",
+  sublabel:
+    "Mohanpur, Gamharia, Seraikela-Kharsawan, Jamshedpur, Jharkhand 832108",
+};
 
-const AJU_CAMPUS_CENTER = [22.8046, 86.2029];
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || "http://localhost:5000";
+const ROUTE_COLORS = [
+  "#2563eb",
+  "#16a34a",
+  "#9333ea",
+  "#ea580c",
+  "#0891b2",
+  "#e11d48",
+];
+const MAP_CONTAINER_STYLE = { width: "100%", height: "100%" };
 
-export default function LiveFleetMap({ theme = "dark", token }) {
+export default function LiveFleetMap({ token }) {
+  const { isLoaded, loadError } = useJsApiLoader({
+    id: "aju-google-map-script",
+    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "",
+  });
+
+  const mapRef = useRef(null);
   const [buses, setBuses] = useState({});
   const [routes, setRoutes] = useState([]);
   const [selectedRouteId, setSelectedRouteId] = useState("");
   const [selectedStopId, setSelectedStopId] = useState("");
   const [etaInfo, setEtaInfo] = useState(null);
   const [etaLoading, setEtaLoading] = useState(false);
+  const [mapType, setMapType] = useState("roadmap"); // 'roadmap' | 'hybrid' | 'satellite'
+  const [activeInfo, setActiveInfo] = useState(null);
+
+  const onMapLoad = useCallback((map) => {
+    mapRef.current = map;
+  }, []);
+
+  const onMapUnmount = useCallback(() => {
+    mapRef.current = null;
+  }, []);
 
   // 1. Hydrate latest bus locations & routes from backend
   useEffect(() => {
@@ -110,28 +138,59 @@ export default function LiveFleetMap({ theme = "dark", token }) {
   }, [token]);
 
   const activeBuses = useMemo(() => Object.values(buses), [buses]);
-  const selectedRoute = useMemo(
-    () => routes.find((r) => r.id === selectedRouteId) || null,
-    [routes, selectedRouteId],
-  );
 
-  const validStops = useMemo(() => {
-    return (selectedRoute?.route_stops || [])
-      .map((rs) => ({
-        ...rs.stops,
-        scheduled_time: rs.scheduled_time,
-        stop_order: rs.stop_order,
-      }))
-      .filter((s) => s.latitude != null && s.longitude != null);
-  }, [selectedRoute]);
+  const visibleRoutes = useMemo(() => {
+    const list = selectedRouteId
+      ? routes.filter((r) => r.id === selectedRouteId)
+      : routes;
 
-  const polylinePositions = useMemo(
-    () => validStops.map((s) => [Number(s.latitude), Number(s.longitude)]),
-    [validStops],
-  );
+    return list.map((route, idx) => {
+      const stops = (route.route_stops || [])
+        .map((rs) => ({
+          ...rs.stops,
+          scheduled_time: rs.scheduled_time,
+          stop_order: rs.stop_order,
+        }))
+        .filter((s) => s.latitude != null && s.longitude != null);
+
+      return {
+        ...route,
+        color: ROUTE_COLORS[idx % ROUTE_COLORS.length],
+        stops,
+        path: stops.map((s) => ({
+          lat: Number(s.latitude),
+          lng: Number(s.longitude),
+        })),
+      };
+    });
+  }, [routes, selectedRouteId]);
+
+  const selectedRouteStops = useMemo(() => {
+    if (!selectedRouteId) return [];
+    return visibleRoutes[0]?.stops || [];
+  }, [selectedRouteId, visibleRoutes]);
+
+  // Fit bounds when routes change
+  useEffect(() => {
+    if (!isLoaded || !mapRef.current || !window.google) return;
+    const allPoints = visibleRoutes.flatMap((r) => r.path);
+    if (allPoints.length === 0) return;
+
+    const bounds = new window.google.maps.LatLngBounds();
+    bounds.extend(AJU_CAMPUS_CENTER);
+    bounds.extend(GAMHARIA_LOCATION.position);
+    allPoints.forEach((pt) => bounds.extend(pt));
+    mapRef.current.fitBounds(bounds, 48);
+  }, [isLoaded, visibleRoutes]);
+
+  const focusOn = (position, zoom = 16) => {
+    if (!mapRef.current) return;
+    mapRef.current.panTo(position);
+    mapRef.current.setZoom(zoom);
+  };
 
   const handleCalculateETA = async () => {
-    const targetStop = validStops.find((s) => s.id === selectedStopId);
+    const targetStop = selectedRouteStops.find((s) => s.id === selectedStopId);
     const liveBus = activeBuses[0];
 
     if (!targetStop || !liveBus) {
@@ -166,9 +225,20 @@ export default function LiveFleetMap({ theme = "dark", token }) {
     }
   };
 
+  if (loadError) {
+    return (
+      <div className="rounded-2xl border border-rose-400/50 bg-rose-950/60 p-6 text-sm text-rose-100">
+        Failed to load Google Maps. Check that{" "}
+        <code>VITE_GOOGLE_MAPS_API_KEY</code> is set in{" "}
+        <code>frontend/.env</code> and that the Maps JavaScript API is enabled
+        in Google Cloud Console.
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
-      {/* Frosted Route & ETA Bar */}
+      {/* Frosted Route, View Toggle & ETA Bar */}
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/70 bg-white/65 p-3.5 shadow-lg backdrop-blur-md dark:border-white/20 dark:bg-slate-900/40">
         <div className="flex items-center gap-2 text-xs font-semibold">
           <Route className="h-4 w-4 text-blue-500" />
@@ -184,7 +254,7 @@ export default function LiveFleetMap({ theme = "dark", token }) {
             }}
             className="rounded-xl border border-slate-300/70 bg-white/80 px-3 py-1.5 text-xs dark:border-white/20 dark:bg-slate-900/70"
           >
-            <option value="">All Routes</option>
+            <option value="">All Routes ({routes.length})</option>
             {routes.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.route_code} — {r.route_name}
@@ -193,14 +263,43 @@ export default function LiveFleetMap({ theme = "dark", token }) {
           </select>
         </div>
 
-        {validStops.length > 0 && (
+        <button
+          type="button"
+          onClick={() => focusOn(AJU_CAMPUS_CENTER, 16)}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300/70 bg-white/80 px-3 py-1.5 text-xs font-semibold hover:bg-white dark:border-white/20 dark:bg-slate-900/70"
+        >
+          <Crosshair className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+          AJU Campus
+        </button>
+
+        <button
+          type="button"
+          onClick={() => focusOn(GAMHARIA_LOCATION.position, 17)}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-orange-300/70 bg-orange-50/90 px-3 py-1.5 text-xs font-semibold text-orange-700 hover:bg-orange-100 dark:border-orange-500/40 dark:bg-orange-950/50 dark:text-orange-300"
+        >
+          <MapPin className="h-3.5 w-3.5" />
+          312/A Gamharia
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            setMapType((prev) => (prev === "roadmap" ? "hybrid" : "roadmap"))
+          }
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300/70 bg-white/80 px-3 py-1.5 text-xs font-semibold hover:bg-white dark:border-white/20 dark:bg-slate-900/70"
+        >
+          <Layers className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+          {mapType === "roadmap" ? "Satellite View" : "Street View"}
+        </button>
+
+        {selectedRouteStops.length > 0 && (
           <>
             <select
               value={selectedStopId}
               onChange={(e) => setSelectedStopId(e.target.value)}
               className="rounded-xl border border-slate-300/70 bg-white/80 px-3 py-1.5 text-xs dark:border-white/20 dark:bg-slate-900/70"
             >
-              {validStops.map((s) => (
+              {selectedRouteStops.map((s) => (
                 <option key={s.id} value={s.id}>
                   Stop {s.stop_order}: {s.stop_name}
                 </option>
@@ -236,77 +335,169 @@ export default function LiveFleetMap({ theme = "dark", token }) {
         </div>
       </div>
 
-      {/* Map Container */}
+      {/* Google Map Container */}
       <div className="relative z-0 h-[calc(100vh-15rem)] min-h-[420px] w-full overflow-hidden rounded-2xl border border-slate-200/70 bg-white/40 shadow-lg backdrop-blur-md dark:border-white/20 dark:bg-slate-900/40">
-        <MapContainer
-          center={AJU_CAMPUS_CENTER}
-          zoom={12}
-          scrollWheelZoom
-          className="h-full w-full z-0"
-        >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            className={theme === "dark" ? "dark-map-tiles" : ""}
-          />
-
-          {/* Route Polyline */}
-          {polylinePositions.length >= 2 && (
-            <Polyline
-              positions={polylinePositions}
-              pathOptions={{ color: "#2563eb", weight: 4, opacity: 0.85 }}
-            />
-          )}
-
-          {/* Ordered Stop Markers */}
-          {validStops.map((stop) => (
-            <CircleMarker
-              key={stop.id}
-              center={[Number(stop.latitude), Number(stop.longitude)]}
-              radius={6}
-              pathOptions={{
-                color: "#1d4ed8",
-                fillColor: "#60a5fa",
-                fillOpacity: 0.9,
+        {!isLoaded ? (
+          <div className="flex h-full items-center justify-center text-sm text-slate-600 dark:text-white/75">
+            Loading Google Maps...
+          </div>
+        ) : (
+          <GoogleMap
+            mapContainerStyle={MAP_CONTAINER_STYLE}
+            center={GAMHARIA_LOCATION.position}
+            zoom={14}
+            mapTypeId={mapType}
+            onLoad={onMapLoad}
+            onUnmount={onMapUnmount}
+            options={{
+              mapTypeControl: true,
+              streetViewControl: false,
+              fullscreenControl: true,
+            }}
+          >
+            {/* Arka Jain University Campus Marker */}
+            <MarkerF
+              position={AJU_CAMPUS_CENTER}
+              label={{
+                text: "AJU",
+                color: "#ffffff",
+                fontWeight: "bold",
+                fontSize: "11px",
               }}
-            >
-              <Popup>
-                <div className="space-y-0.5 text-xs text-slate-800">
-                  <p className="font-bold">
-                    Stop {stop.stop_order}: {stop.stop_name}
-                  </p>
-                  {stop.scheduled_time && (
-                    <p>Scheduled: {stop.scheduled_time}</p>
-                  )}
-                  {stop.landmark && <p>Landmark: {stop.landmark}</p>}
-                </div>
-              </Popup>
-            </CircleMarker>
-          ))}
+              onClick={() =>
+                setActiveInfo({
+                  id: "aju",
+                  position: AJU_CAMPUS_CENTER,
+                  title: "Arka Jain University",
+                  details: [
+                    "Jamshedpur, Jharkhand",
+                    "22.8433735° N, 86.1024889° E",
+                  ],
+                })
+              }
+            />
 
-          {/* Live Bus Markers */}
-          {activeBuses.map((bus) => (
-            <Marker key={bus.bus_id} position={[bus.latitude, bus.longitude]}>
-              <Popup>
-                <div className="space-y-1 text-xs text-slate-800">
-                  <p className="font-bold">Bus ID: {bus.bus_id}</p>
-                  {bus.speed != null && (
-                    <p>Speed: {Number(bus.speed).toFixed(1)} km/h</p>
-                  )}
-                  {bus.heading != null && (
-                    <p>Heading: {Math.round(bus.heading)}°</p>
-                  )}
-                  <p>
-                    Updated:{" "}
-                    {new Date(
-                      bus.timestamp || bus.receivedAt,
-                    ).toLocaleTimeString()}
-                  </p>
+            {/* 312/A, Opposite Kerala Public School, Mohanpur, Gamharia Marker */}
+            <MarkerF
+              position={GAMHARIA_LOCATION.position}
+              label={{
+                text: "KPS",
+                color: "#ffffff",
+                fontWeight: "bold",
+                fontSize: "11px",
+              }}
+              onClick={() =>
+                setActiveInfo({
+                  id: "gamharia",
+                  position: GAMHARIA_LOCATION.position,
+                  title: GAMHARIA_LOCATION.label,
+                  details: [GAMHARIA_LOCATION.sublabel],
+                })
+              }
+            />
+
+            {/* Route Polylines & Ordered Stop Circles */}
+            {visibleRoutes.map((route) => (
+              <div key={route.id}>
+                {route.path.length >= 2 && (
+                  <PolylineF
+                    path={route.path}
+                    options={{
+                      strokeColor: route.color,
+                      strokeOpacity: 0.9,
+                      strokeWeight: 4,
+                    }}
+                  />
+                )}
+
+                {route.stops.map((stop) => {
+                  const pos = {
+                    lat: Number(stop.latitude),
+                    lng: Number(stop.longitude),
+                  };
+                  return (
+                    <CircleF
+                      key={`${route.id}-${stop.id}`}
+                      center={pos}
+                      radius={45}
+                      options={{
+                        strokeColor: route.color,
+                        strokeOpacity: 1,
+                        strokeWeight: 2,
+                        fillColor: "#ffffff",
+                        fillOpacity: 0.95,
+                      }}
+                      onClick={() =>
+                        setActiveInfo({
+                          id: `${route.id}-${stop.id}`,
+                          position: pos,
+                          title: `${route.route_code} · Stop ${stop.stop_order}: ${stop.stop_name}`,
+                          details: [
+                            stop.scheduled_time
+                              ? `Scheduled: ${stop.scheduled_time}`
+                              : null,
+                            stop.landmark ? `Landmark: ${stop.landmark}` : null,
+                          ].filter(Boolean),
+                        })
+                      }
+                    />
+                  );
+                })}
+              </div>
+            ))}
+
+            {/* Live Bus Markers */}
+            {activeBuses.map((bus) => {
+              const pos = {
+                lat: Number(bus.latitude),
+                lng: Number(bus.longitude),
+              };
+              return (
+                <MarkerF
+                  key={bus.bus_id}
+                  position={pos}
+                  label={{
+                    text: "BUS",
+                    color: "#ffffff",
+                    fontWeight: "bold",
+                    fontSize: "10px",
+                  }}
+                  onClick={() =>
+                    setActiveInfo({
+                      id: `bus-${bus.bus_id}`,
+                      position: pos,
+                      title: `Bus ID: ${bus.bus_id}`,
+                      details: [
+                        bus.speed != null
+                          ? `Speed: ${Number(bus.speed).toFixed(1)} km/h`
+                          : null,
+                        bus.heading != null
+                          ? `Heading: ${Math.round(bus.heading)}°`
+                          : null,
+                        `Updated: ${new Date(bus.timestamp || bus.receivedAt).toLocaleTimeString()}`,
+                      ].filter(Boolean),
+                    })
+                  }
+                />
+              );
+            })}
+
+            {/* Shared InfoWindow */}
+            {activeInfo && (
+              <InfoWindowF
+                position={activeInfo.position}
+                onCloseClick={() => setActiveInfo(null)}
+              >
+                <div className="space-y-0.5 text-xs text-slate-800">
+                  <p className="font-bold">{activeInfo.title}</p>
+                  {activeInfo.details.map((line, i) => (
+                    <p key={i}>{line}</p>
+                  ))}
                 </div>
-              </Popup>
-            </Marker>
-          ))}
-        </MapContainer>
+              </InfoWindowF>
+            )}
+          </GoogleMap>
+        )}
       </div>
     </div>
   );
