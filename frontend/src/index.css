@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+/* Enable class-based dark mode (.dark on <html>) for ThemeContext */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Dark mode styling for free OpenStreetMap tiles */
+.dark-map-tiles {
+  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+}
