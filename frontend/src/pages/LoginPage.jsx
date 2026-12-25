@@ -1,13 +1,48 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bus, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
+import {
+  Bus,
+  Eye,
+  EyeOff,
+  GraduationCap,
+  Lock,
+  LogIn,
+  Mail,
+  MapPin,
+  ShieldCheck,
+  UserCog,
+} from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import BusSubmitButton from "../components/BusSubmitButton";
 
 const ROLES = [
-  { id: "student", label: "Student" },
-  { id: "driver", label: "Driver" },
-  { id: "admin", label: "Admin" },
-  { id: "dispatcher", label: "Dispatcher" },
+  {
+    id: "student",
+    label: "Student",
+    icon: GraduationCap,
+    inputLabel: "University Email",
+    placeholder: "e.g. student@arkajainuniversity.ac.in",
+    buttonLabel: "Sign In as Student",
+    activeClass: "bg-blue-600 text-white shadow-lg shadow-blue-600/30",
+  },
+  {
+    id: "driver",
+    label: "Driver",
+    icon: Bus,
+    inputLabel: "Driver Email / ID",
+    placeholder: "e.g. driver@aju-transit.local",
+    buttonLabel: "Sign In as Driver",
+    activeClass: "bg-emerald-600 text-white shadow-lg shadow-emerald-600/30",
+  },
+  {
+    id: "admin",
+    label: "Admin",
+    icon: UserCog,
+    inputLabel: "Admin Email",
+    placeholder: "e.g. admin@arkajainuniversity.ac.in",
+    buttonLabel: "Sign In as Admin",
+    activeClass: "bg-amber-600 text-white shadow-lg shadow-amber-600/30",
+  },
 ];
 
 export default function LoginPage() {
@@ -18,177 +53,256 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+
+  const activeRole = ROLES.find((r) => r.id === selectedRole) || ROLES[0];
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
-    setSubmitting(true);
+    setLoading(true);
 
     try {
-      const profile = await login(email, password);
-      const role = profile?.role || "student";
+      const result = await login(email.trim(), password);
+
+      // Handle any return shape from AuthContext ({ profile }, { user }, or profile directly)
+      const profile = result?.profile || result?.data?.profile || result;
+      const role = String(profile?.role || selectedRole).toLowerCase();
+
+      // Brief pause so the user always sees the bus drive across the button
+      await new Promise((resolve) => setTimeout(resolve, 900));
 
       if (role === "admin" || role === "dispatcher") {
-        navigate("/admin");
+        navigate("/admin", { replace: true });
+      } else if (role === "driver") {
+        navigate("/driver", { replace: true });
       } else {
-        navigate(`/${role}`);
+        navigate("/student", { replace: true });
       }
     } catch (err) {
-      setError(err.response?.data?.message || "Invalid email or password.");
-    } finally {
-      setSubmitting(false);
+      setError(
+        err.response?.data?.message ||
+          err.message ||
+          "Invalid email or password. Please try again.",
+      );
+      setLoading(false);
     }
   };
 
   return (
     <div
-      className="relative flex min-h-screen items-center justify-center bg-cover bg-center bg-no-repeat px-4 py-8 text-white"
+      className="relative flex min-h-screen w-full items-center justify-center bg-cover bg-center bg-no-repeat px-4 py-8 text-white"
       style={{ backgroundImage: "url('/campus-bg.png')" }}
     >
-      {/* Very light overlay so the campus stays bright and visible */}
-      <div className="absolute inset-0 bg-slate-900/15" />
+      {/* Dark navy gradient overlay for crisp glass contrast */}
+      <div className="pointer-events-none fixed inset-0 bg-gradient-to-br from-slate-950/90 via-blue-950/75 to-slate-950/90 backdrop-blur-[2px]" />
 
-      {/* High-transparency Frosted Glass Card */}
-      <div className="relative z-10 w-full max-w-md rounded-2xl border border-white/30 bg-slate-900/35 p-7 shadow-2xl backdrop-blur-md sm:p-8">
-        {/* Arka Jain University Logo */}
-        <div className="mb-4 flex justify-center">
-          <div className="rounded-xl bg-white/95 px-4 py-2 shadow-sm">
-            <img
-              src="/aju-logo.png"
-              alt="Arka Jain University"
-              className="h-10 w-auto object-contain"
-            />
+      {/* Main Split Container */}
+      <div className="relative z-10 grid w-full max-w-5xl grid-cols-1 overflow-hidden rounded-3xl border border-white/15 bg-slate-900/40 shadow-2xl backdrop-blur-xl lg:grid-cols-2">
+        {/* Left Branding Panel */}
+        <div className="hidden flex-col justify-between bg-gradient-to-b from-blue-950/80 via-slate-900/75 to-slate-950/90 p-10 lg:flex">
+          <div className="flex items-center gap-4">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white p-1 shadow-lg">
+              <img
+                src="/aju-logo.png"
+                alt="Arka Jain University"
+                className="h-full w-full rounded-full object-contain"
+              />
+            </div>
+            <div>
+              <h1 className="text-2xl font-extrabold tracking-tight text-white">
+                AJU SMART <span className="text-amber-300">TRANSIT</span>
+              </h1>
+              <p className="text-sm font-medium text-blue-100/90">
+                Arka Jain University, Jamshedpur
+              </p>
+              <p className="text-xs text-slate-300/80">
+                Campus Bus Tracking &amp; Digital Boarding Pass
+              </p>
+            </div>
           </div>
-        </div>
 
-        {/* Brand Title */}
-        <div className="flex items-center justify-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 shadow-lg shadow-blue-600/30">
-            <Bus className="h-5 w-5 text-white" />
+          {/* Feature Highlights */}
+          <div className="my-10 space-y-4">
+            <div className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+              <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+              <div>
+                <p className="text-sm font-semibold text-white">
+                  Live Google Maps Tracking
+                </p>
+                <p className="text-xs text-slate-300/80">
+                  Track university buses, routes, stops, and real-time ETAs
+                  across Jamshedpur.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+              <Bus className="mt-0.5 h-5 w-5 shrink-0 text-blue-400" />
+              <div>
+                <p className="text-sm font-semibold text-white">
+                  QR Boarding Attendance
+                </p>
+                <p className="text-xs text-slate-300/80">
+                  Instant daily digital bus passes scanned directly by assigned
+                  drivers.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
+              <div>
+                <p className="text-sm font-semibold text-white">
+                  Role-Based Secure Access
+                </p>
+                <p className="text-xs text-slate-300/80">
+                  Dedicated portals for Students, Drivers, and Campus
+                  Dispatchers.
+                </p>
+              </div>
+            </div>
           </div>
-          <div className="text-left">
-            <h1 className="text-lg font-bold tracking-tight text-white drop-shadow-sm">
-              AJU SMART TRANSIT
-            </h1>
-            <p className="text-[11px] font-medium tracking-wide text-white/90 drop-shadow-sm">
-              ARKA JAIN UNIVERSITY, JAMSHEDPUR
+
+          <div className="border-t border-white/10 pt-5 text-center">
+            <p className="text-sm font-semibold text-white">
+              Arka Jain University, Jamshedpur
+            </p>
+            <p className="text-xs text-slate-300/75">
+              Jharkhand &bull; NAAC Grade &lsquo;A&rsquo; Accredited
             </p>
           </div>
         </div>
 
-        <p className="mt-3 text-center text-xs text-white/90 drop-shadow-sm">
-          University Transport Management Portal
-        </p>
-
-        {/* Role Selector Tabs */}
-        <div className="mt-5 grid grid-cols-4 rounded-xl border border-white/25 bg-slate-900/25 p-1 backdrop-blur-sm">
-          {ROLES.map((role) => (
-            <button
-              key={role.id}
-              type="button"
-              onClick={() => setSelectedRole(role.id)}
-              className={`rounded-lg py-1.5 text-xs font-medium transition ${
-                selectedRole === role.id
-                  ? "bg-white/25 text-white shadow-sm"
-                  : "text-white/80 hover:text-white"
-              }`}
-            >
-              {role.label}
-            </button>
-          ))}
-        </div>
-
-        {error && (
-          <div className="mt-4 rounded-xl border border-rose-400/50 bg-rose-950/60 px-3.5 py-2.5 text-xs text-rose-100 backdrop-blur-sm">
-            {error}
-          </div>
-        )}
-
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-white drop-shadow-sm">
-              University Email Address
-            </label>
-            <div className="relative">
-              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/80" />
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@arkajainuniversity.ac.in"
-                className="w-full rounded-xl border border-white/30 bg-slate-900/25 py-2.5 pl-10 pr-3.5 text-sm text-white placeholder-white/70 outline-none backdrop-blur-sm transition focus:border-blue-400 focus:bg-slate-900/35 focus:ring-2 focus:ring-blue-400/30"
-              />
+        {/* Right Frosted Login Form */}
+        <div className="flex flex-col justify-center bg-slate-900/55 p-8 sm:p-10">
+          {/* Logo & Header */}
+          <div className="mb-6 flex flex-col items-center text-center">
+            <div className="mb-4 flex items-center gap-4">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white p-0.5 shadow-md">
+                <img
+                  src="/aju-logo.png"
+                  alt="AJU Logo"
+                  className="h-full w-full rounded-full object-contain"
+                />
+              </div>
+              <div className="h-8 w-px bg-white/25" />
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-600/30">
+                <Bus className="h-6 w-6" />
+              </div>
             </div>
+
+            <h2 className="text-2xl font-bold tracking-tight text-white">
+              Welcome Back
+            </h2>
+            <p className="mt-1 text-xs text-slate-300/85">
+              Select your portal to sign in
+            </p>
           </div>
 
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-white drop-shadow-sm">
-              Password
-            </label>
-            <div className="relative">
-              <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/80" />
-              <input
-                type={showPassword ? "text" : "password"}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full rounded-xl border border-white/30 bg-slate-900/25 py-2.5 pl-10 pr-10 text-sm text-white placeholder-white/70 outline-none backdrop-blur-sm transition focus:border-blue-400 focus:bg-slate-900/35 focus:ring-2 focus:ring-blue-400/30"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-white/80 transition hover:text-white"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? (
-                  <EyeOff className="h-4 w-4" />
-                ) : (
-                  <Eye className="h-4 w-4" />
-                )}
-              </button>
+          {/* Separate Role Buttons */}
+          <div className="mb-5 grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-slate-950/60 p-1.5">
+            {ROLES.map((role) => {
+              const Icon = role.icon;
+              const isActive = selectedRole === role.id;
+              return (
+                <button
+                  key={role.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedRole(role.id);
+                    setError("");
+                  }}
+                  className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-semibold transition-all duration-200 ${
+                    isActive
+                      ? role.activeClass
+                      : "text-slate-300 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{role.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {error && (
+            <div className="mb-4 rounded-xl border border-rose-400/50 bg-rose-950/60 px-4 py-3 text-xs text-rose-100">
+              {error}
             </div>
-            <div className="mt-1.5 text-right">
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Email */}
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-200">
+                {activeRole.inputLabel}
+              </label>
+              <div className="relative">
+                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={activeRole.placeholder}
+                  className="w-full rounded-xl border border-white/15 bg-slate-950/55 py-2.5 pl-10 pr-4 text-sm text-white placeholder-slate-400 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-500/30"
+                />
+              </div>
+            </div>
+
+            {/* Password */}
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-200">
+                Password
+              </label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  className="w-full rounded-xl border border-white/15 bg-slate-950/55 py-2.5 pl-10 pr-10 text-sm text-white placeholder-slate-400 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-500/30"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                  aria-label="Toggle password visibility"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <BusSubmitButton
+              loading={loading}
+              label={activeRole.buttonLabel}
+              loadingLabel="Signing in..."
+              icon={LogIn}
+              className="mt-2"
+            />
+          </form>
+
+          {selectedRole === "student" && (
+            <p className="mt-6 text-center text-xs text-slate-300/85">
+              New student?{" "}
               <Link
-                to="/forgot-password"
-                className="text-xs font-medium text-blue-300 drop-shadow-sm hover:text-blue-200 hover:underline"
+                to="/register"
+                className="font-semibold text-blue-400 hover:text-blue-300 hover:underline"
               >
-                Forgot Password?
+                Create an account
               </Link>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/30 transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {submitting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Bus className="h-4 w-4" />
-            )}
-            Sign In
-          </button>
-        </form>
-
-        <p className="mt-5 text-center text-xs text-white/90 drop-shadow-sm">
-          New student?{" "}
-          <Link
-            to="/register"
-            className="font-semibold text-blue-300 hover:underline"
-          >
-            Create an account
-          </Link>
-        </p>
-
-        <p className="mt-4 border-t border-white/20 pt-4 text-center text-[11px] text-white/80 drop-shadow-sm">
-          Secure Authentication · Powered by AJU Transport Office
-        </p>
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -1,15 +1,21 @@
 const express = require("express");
+const { register, login, getMe } = require("../controllers/authController");
 const {
-  registerStudent,
-  login,
-  getCurrentUser,
-} = require("../controllers/authController");
+  registerSchema,
+  loginSchema,
+  validate,
+} = require("../validators/authValidator");
 const { authenticate } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-router.post("/register", registerStudent);
-router.post("/login", login);
-router.get("/me", authenticate, getCurrentUser);
+// POST /api/v1/auth/register
+router.post("/register", validate(registerSchema), register);
+
+// POST /api/v1/auth/login
+router.post("/login", validate(loginSchema), login);
+
+// GET /api/v1/auth/me
+router.get("/me", authenticate, getMe);
 
 module.exports = router;

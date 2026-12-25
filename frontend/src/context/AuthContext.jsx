@@ -1,49 +1,61 @@
-import { createContext, useContext, useEffect, useState } from "react";
-import axios from "axios";
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api/v1";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import api from "../services/api";
 
 const AuthContext = createContext(null);
 
+function getStoredToken() {
+  const t = localStorage.getItem("token");
+  if (!t || t === "undefined" || t === "null") return null;
+  return t;
+}
+
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => localStorage.getItem("aju_token"));
-  const [profile, setProfile] = useState(() => {
-    const saved = localStorage.getItem("aju_profile");
-    return saved ? JSON.parse(saved) : null;
+  const [token, setToken] = useState(getStoredToken);
+  const [user, setUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem("profile");
+      return saved && saved !== "undefined" ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
   });
-  // Only start in loading state if there is actually a token to verify
-  const [loading, setLoading] = useState(() =>
-    Boolean(localStorage.getItem("aju_token")),
-  );
+  const [loading, setLoading] = useState(() => Boolean(getStoredToken()));
+
+  const justLoggedInRef = useRef(false);
 
   useEffect(() => {
-    if (!token) {
+    const activeToken = getStoredToken();
+
+    if (!activeToken) {
+      return;
+    }
+
+    if (justLoggedInRef.current) {
+      justLoggedInRef.current = false;
       return;
     }
 
     let isMounted = true;
 
-    axios
-      .get(`${API_BASE_URL}/auth/me`, {
-        headers: { Authorization: `Bearer ${token}` },
+    api
+      .get("/auth/me", {
+        headers: { Authorization: `Bearer ${activeToken}` },
       })
       .then((res) => {
         if (!isMounted) return;
-        if (res.data?.data?.profile) {
-          setProfile(res.data.data.profile);
-          localStorage.setItem(
-            "aju_profile",
-            JSON.stringify(res.data.data.profile),
-          );
+        const profile = res.data?.data || res.data?.profile || res.data;
+        if (profile && typeof profile === "object") {
+          setUser(profile);
+          localStorage.setItem("profile", JSON.stringify(profile));
         }
       })
       .catch(() => {
         if (!isMounted) return;
-        localStorage.removeItem("aju_token");
-        localStorage.removeItem("aju_profile");
+        // Clear stale/invalid token so the user is cleanly sent to /login
+        localStorage.removeItem("token");
+        localStorage.removeItem("profile");
         setToken(null);
-        setProfile(null);
+        setUser(null);
       })
       .finally(() => {
         if (isMounted) setLoading(false);
@@ -55,30 +67,54 @@ export function AuthProvider({ children }) {
   }, [token]);
 
   const login = async (email, password) => {
-    const res = await axios.post(`${API_BASE_URL}/auth/login`, {
-      email,
-      password,
-    });
-    const { access_token, profile: userProfile } = res.data.data;
+    const res = await api.post("/auth/login", { email, password });
+    const payload = res.data?.data || res.data;
 
-    localStorage.setItem("aju_token", access_token);
-    localStorage.setItem("aju_profile", JSON.stringify(userProfile));
-    setToken(access_token);
-    setProfile(userProfile);
+    const accessToken =
+      payload?.token ||
+      payload?.accessToken ||
+      payload?.access_token ||
+      payload?.session?.access_token;
+
+    const profile = payload?.profile || payload?.user || null;
+
+    if (!accessToken) {
+      throw new Error("Login succeeded, but no access token was returned.");
+    }
+
+    localStorage.setItem("token", accessToken);
+    if (profile) {
+      localStorage.setItem("profile", JSON.stringify(profile));
+    }
+
+    justLoggedInRef.current = true;
+    setToken(accessToken);
+    setUser(profile);
     setLoading(false);
-    return userProfile;
+
+    return { token: accessToken, profile };
   };
 
   const logout = () => {
-    localStorage.removeItem("aju_token");
-    localStorage.removeItem("aju_profile");
+    localStorage.removeItem("token");
+    localStorage.removeItem("profile");
     setToken(null);
-    setProfile(null);
-    setLoading(false);
+    setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ token, profile, loading, login, logout }}>
+    <AuthContext.Provider
+      value={{
+        token,
+        user,
+        profile: user,
+        role: user?.role || null,
+        isAuthenticated: Boolean(token && user),
+        loading,
+        login,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

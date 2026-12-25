@@ -1,183 +1,179 @@
-🚌 AJU Smart Transit
+# 🚌 AJU Smart Transit
 
-Smart Campus Bus Tracking & Transportation Management System
+A full-stack campus bus fleet management and real-time tracking platform built for **Arka Jain University, Jamshedpur, Jharkhand**.
 
-AJU Smart Transit is a web-based smart transportation platform designed to modernize campus commuting at Arka Jain University (AJU). It aims to make university transportation more accessible, efficient, and transparent through real-time bus tracking, interactive maps, and centralized transportation management.
+AJU Smart Transit provides dedicated portals for **Admins/Dispatchers, Drivers, and Students**, featuring live Google Maps tracking, QR-based boarding attendance, emergency SOS alerts, and real-time notifications.
 
-The platform connects students and transportation administrators through a unified digital system, helping improve the overall campus commuting experience.
+## ✨ Features
 
----
+### Admin & Dispatcher Portal
 
-✨ Key Features
+- Dashboard with live statistics for buses, routes, drivers, and trips.
+- Live fleet tracking using Google Maps.
+- Street and Satellite map views.
+- Driver account creation and bus/route assignments.
+- Fleet and route management.
+- Student and staff registration approvals.
+- Emergency SOS monitoring and broadcast notifications.
 
-- 🗺️ Live Bus Tracking – Track bus locations through an interactive map.
-- 📍 Location Services – Display geographical locations using map integrations.
-- 👨‍🎓 Student Portal – Access transportation-related information.
-- 🛠️ Admin Dashboard – Manage and monitor transportation operations.
-- 📊 Analytics & Insights – Visualize transportation-related data.
-- 🔐 Authentication – Secure user access and account management.
-- 📱 Responsive Interface – Designed for desktop, tablet, and mobile screens.
-- 🎫 QR Code Integration – QR code generation and scanning support.
-- ⚡ Real-Time Communication – Socket.IO integration for real-time updates.
+### Student Portal
 
-🛠️ Tech Stack
+- Live bus tracking with estimated arrival times (ETA).
+- Digital QR-based bus pass.
+- Recent boarding history.
+- Notifications and complaint submission.
+- Profile and transportation status management.
 
-Frontend
+### Driver Portal
 
-- React.js
-- Vite
-- Tailwind CSS
-- React Router
-- Lucide React
-- Recharts
-- Leaflet
-- Google Maps API
+- Assigned route and stop information.
+- QR scanner for student boarding verification.
+- Duplicate scan prevention.
+- Trip history.
+- Emergency SOS alerts.
 
-Backend
+## 🛠️ Tech Stack
 
-- Node.js
-- Express.js
-- Socket.IO
-- REST APIs
-- Joi Validation
-- Helmet
-- Morgan
+| Category       | Technologies                 |
+| -------------- | ---------------------------- |
+| Frontend       | React.js, Vite, Tailwind CSS |
+| Routing        | React Router                 |
+| UI             | Lucide Icons                 |
+| Maps           | Google Maps JavaScript API   |
+| Realtime       | Socket.IO                    |
+| QR System      | qrcode.react, html5-qrcode   |
+| Backend        | Node.js, Express.js          |
+| Database       | Supabase, PostgreSQL         |
+| Authentication | Supabase Auth                |
 
-Database & Services
+## 📂 Project Structure
 
-- Supabase
-- PostgreSQL
-- Supabase Authentication
-- Google Maps API
-
-🏗️ Project Architecture
-
-AJU-SMART-TRANSIT/
-│
+```text
+aju-smart-transit/
 ├── backend/
 │   ├── src/
+│   │   ├── config/
+│   │   ├── controllers/
+│   │   ├── middleware/
+│   │   ├── routes/
+│   │   ├── app.js
 │   │   └── server.js
-│   ├── package.json
-│   └── .env
-│
+│   └── package.json
 ├── frontend/
-│   ├── src/
 │   ├── public/
-│   ├── package.json
-│   └── .env
-│
-├── database/
-│   └── migrations/
-│
-├── .gitignore
-└── README.md
+│   ├── src/
+│   │   ├── context/
+│   │   ├── dashboards/
+│   │   ├── layouts/
+│   │   ├── maps/
+│   │   ├── pages/
+│   │   ├── routes/
+│   │   └── services/
+│   ├── index.html
+│   └── package.json
+└── .gitignore
+```
 
-⚙️ Getting Started
+## 🚀 Getting Started
 
-Follow these instructions to run the project locally.
+### 1. Clone Repository
 
-1. Clone the Repository
-
+```bash
 git clone https://github.com/ankitraj2707/aju-smart-transit.git
-
 cd aju-smart-transit
+```
 
-2. Setup Frontend
+### 2. Database Setup
 
-cd frontend
+- Create a Supabase project.
+- Configure the required database tables.
+- Set up Supabase Authentication.
+- Run the required SQL schemas.
+
+### 3. Backend Setup
+
+```bash
+cd backend
 npm install
+```
 
-Create a ".env" file inside the frontend directory:
+Create `backend/.env`:
 
-VITE_SUPABASE_URL=your_supabase_project_url
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-VITE_GOOGLE_MAPS_API_KEY=your_google_maps_api_key
+```env
+PORT=5000
+NODE_ENV=development
+SUPABASE_URL=your_supabase_project_url
+SUPABASE_ANON_KEY=your_supabase_anon_key
+SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
+CORS_ORIGIN=http://localhost:5173
+QR_PASS_SECRET=your_random_qr_signing_secret
+```
 
-Start the frontend:
+Start backend:
 
+```bash
 npm run dev
+```
 
-3. Setup Backend
+### 4. Frontend Setup
 
 Open another terminal:
 
-cd backend
+```bash
+cd frontend
 npm install
+```
 
-Create a ".env" file inside the backend directory:
+Create `frontend/.env`:
 
-PORT=5000
-SUPABASE_URL=your_supabase_project_url
-SUPABASE_ANON_KEY=your_supabase_anon_key
+```env
+VITE_API_URL=http://localhost:5000/api/v1
+VITE_SOCKET_URL=http://localhost:5000
+VITE_GOOGLE_MAPS_API_KEY=your_google_maps_api_key
+```
 
-Start the backend:
+Start frontend:
 
+```bash
 npm run dev
+```
 
-For production:
+Open `http://localhost:5173` in your browser.
 
-npm start
+## 🔐 Security
 
-4. Access the Application
+- Never commit `.env` files or private credentials.
+- Restrict Google Maps API keys using HTTP referrer restrictions.
+- Use secure authentication and role-based authorization.
+- Keep service role keys strictly on the backend.
 
-Open the local development URL displayed by Vite in your browser.
+## 📍 Key Map Locations
 
-The backend runs on the configured port (5000 by default).
+- **Arka Jain University Campus:** Jamshedpur, Jharkhand.
+- **Gamharia:** 312/A, opposite Kerala Public School, Mohanpur.
 
-🔑 Environment Configuration
+## 🌟 Future Enhancements
 
-Before running the application, configure:
-
-Service| Requirement
-Supabase| Project URL and API key
-Google Maps| Google Maps API key
-Node.js| Installed runtime
-npm| Package manager
-
-Important: Never commit ".env" files, API secrets, or private credentials to GitHub.
-
-🎯 Project Objectives
-
-1. Digitize the university's transportation ecosystem.
-2. Improve visibility into campus bus operations.
-3. Make transportation information easily accessible to students.
-4. Simplify transportation administration.
-5. Build a scalable and reliable campus mobility solution.
-
-🚀 Future Enhancements
-
-- AI-powered arrival time predictions.
-- Push notifications for bus arrivals and delays.
+- AI-powered bus arrival predictions.
+- Push notifications for delays.
 - Smart route optimization.
-- Driver-specific dashboard.
-- Automated attendance using QR codes.
 - Advanced transportation analytics.
 - Multi-campus transportation support.
 
-👨‍💻 Developer
+## 👨‍💻 Developer
 
-Ankit Raj
+**Ankit Raj**
 
-B.Tech Computer Science & Engineering
+B.Tech Computer Science & Engineering  
 Arka Jain University
 
 - GitHub: https://github.com/ankitraj2707
 - LinkedIn: https://linkedin.com/in/ankitraj2707
 - Portfolio: https://ankitraj2707.vercel.app/
 
-🤝 Contributing
+## 📄 License
 
-Contributions, suggestions, and feature requests are welcome!
-
-1. Fork the repository.
-2. Create a feature branch.
-3. Commit your changes.
-4. Push your branch.
-5. Open a Pull Request.
-
-📄 License
-
-This project is currently available for educational and development purposes. A formal license can be added when selected.
+Developed for educational and development purposes at Arka Jain University.
 
 ---
 

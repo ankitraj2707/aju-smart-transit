@@ -12,6 +12,7 @@ const studentRoutes = require("./routes/studentRoutes");
 const driverRoutes = require("./routes/driverRoutes");
 const trackingRoutes = require("./routes/trackingRoutes");
 const attendanceRoutes = require("./routes/attendanceRoutes");
+const alertRoutes = require("./routes/alertsRoutes");
 const errorHandler = require("./middleware/errorMiddleware");
 
 const app = express();
@@ -72,6 +73,7 @@ app.use("/api/v1/student", studentRoutes);
 app.use("/api/v1/driver", driverRoutes);
 app.use("/api/v1/tracking", trackingRoutes);
 app.use("/api/v1/attendance", attendanceRoutes);
+app.use("/api/v1/alerts", alertRoutes);
 app.use(errorHandler);
 
 module.exports = app;

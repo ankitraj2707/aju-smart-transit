@@ -17,6 +17,7 @@ import {
   Route,
 } from "lucide-react";
 import api from "../services/api";
+import RouteDirectionsLayer from "../components/RouteDirectionsLayer";
 
 // Exact coordinates for Arka Jain University (Jamshedpur, Jharkhand)
 const AJU_CAMPUS_CENTER = { lat: 22.8433735, lng: 86.1024889 };
@@ -31,7 +32,7 @@ const GAMHARIA_LOCATION = {
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || "http://localhost:5000";
 const ROUTE_COLORS = [
-  "#2563eb",
+  "#3b1fff",
   "#16a34a",
   "#9333ea",
   "#ea580c",
@@ -40,28 +41,31 @@ const ROUTE_COLORS = [
 ];
 const MAP_CONTAINER_STYLE = { width: "100%", height: "100%" };
 
-export default function LiveFleetMap({ token }) {
+export default function LiveFleetMap({ token, defaultRouteId = "" }) {
   const { isLoaded, loadError } = useJsApiLoader({
     id: "aju-google-map-script",
     googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "",
   });
 
   const mapRef = useRef(null);
+  const [mapInstance, setMapInstance] = useState(null);
   const [buses, setBuses] = useState({});
   const [routes, setRoutes] = useState([]);
-  const [selectedRouteId, setSelectedRouteId] = useState("");
+  const [selectedRouteId, setSelectedRouteId] = useState(defaultRouteId || "");
   const [selectedStopId, setSelectedStopId] = useState("");
   const [etaInfo, setEtaInfo] = useState(null);
   const [etaLoading, setEtaLoading] = useState(false);
-  const [mapType, setMapType] = useState("roadmap"); // 'roadmap' | 'hybrid' | 'satellite'
+  const [mapType, setMapType] = useState("hybrid"); // 'hybrid' | 'roadmap'
   const [activeInfo, setActiveInfo] = useState(null);
 
   const onMapLoad = useCallback((map) => {
     mapRef.current = map;
+    setMapInstance(map);
   }, []);
 
   const onMapUnmount = useCallback(() => {
     mapRef.current = null;
+    setMapInstance(null);
   }, []);
 
   // 1. Hydrate latest bus locations & routes from backend
@@ -90,9 +94,14 @@ export default function LiveFleetMap({ token }) {
         if (!isMounted) return;
         const list = res.data.data || [];
         setRoutes(list);
+
         if (list.length > 0) {
-          setSelectedRouteId(list[0].id);
-          const firstStop = list[0].route_stops?.[0]?.stops;
+          // Use the driver's assigned route if provided, otherwise fall back to the first route
+          const matchedRoute =
+            list.find((r) => r.id === defaultRouteId) || list[0];
+
+          setSelectedRouteId(matchedRoute.id);
+          const firstStop = matchedRoute.route_stops?.[0]?.stops;
           if (firstStop?.id) setSelectedStopId(firstStop.id);
         }
       })
@@ -101,7 +110,7 @@ export default function LiveFleetMap({ token }) {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [defaultRouteId]);
 
   // 2. Real-time Socket.IO updates
   useEffect(() => {
@@ -170,9 +179,11 @@ export default function LiveFleetMap({ token }) {
     return visibleRoutes[0]?.stops || [];
   }, [selectedRouteId, visibleRoutes]);
 
-  // Fit bounds when routes change
+  // Fit bounds when viewing all routes (single route auto-fits inside RouteDirectionsLayer)
   useEffect(() => {
-    if (!isLoaded || !mapRef.current || !window.google) return;
+    if (!isLoaded || !mapRef.current || !window.google || selectedRouteId) {
+      return;
+    }
     const allPoints = visibleRoutes.flatMap((r) => r.path);
     if (allPoints.length === 0) return;
 
@@ -181,7 +192,7 @@ export default function LiveFleetMap({ token }) {
     bounds.extend(GAMHARIA_LOCATION.position);
     allPoints.forEach((pt) => bounds.extend(pt));
     mapRef.current.fitBounds(bounds, 48);
-  }, [isLoaded, visibleRoutes]);
+  }, [isLoaded, visibleRoutes, selectedRouteId]);
 
   const focusOn = (position, zoom = 16) => {
     if (!mapRef.current) return;
@@ -223,6 +234,35 @@ export default function LiveFleetMap({ token }) {
     } finally {
       setEtaLoading(false);
     }
+  };
+
+  // Opens Google Maps app/site with turn-by-turn directions for the selected route
+  const handleStartNavigation = () => {
+    if (selectedRouteStops.length < 2) return;
+
+    const first = selectedRouteStops[0];
+    const last = selectedRouteStops[selectedRouteStops.length - 1];
+    const middle = selectedRouteStops.slice(1, -1);
+
+    const origin = `${first.latitude},${first.longitude}`;
+    const destination = `${last.latitude},${last.longitude}`;
+    const waypoints = middle
+      .map((s) => `${s.latitude},${s.longitude}`)
+      .join("|");
+
+    const params = new URLSearchParams({
+      api: "1",
+      origin,
+      destination,
+      travelmode: "driving",
+    });
+
+    if (waypoints) {
+      params.set("waypoints", waypoints);
+    }
+
+    const url = `https://www.google.com/maps/dir/?${params.toString()}`;
+    window.open(url, "_blank", "noopener,noreferrer");
   };
 
   if (loadError) {
@@ -315,6 +355,17 @@ export default function LiveFleetMap({ token }) {
               <Navigation className="h-3.5 w-3.5" />
               {etaLoading ? "Calculating..." : "Get Live ETA"}
             </button>
+
+            {selectedRouteStops.length >= 2 && (
+              <button
+                type="button"
+                onClick={handleStartNavigation}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+              >
+                <Navigation className="h-3.5 w-3.5" />
+                Start Navigation
+              </button>
+            )}
           </>
         )}
 
@@ -396,10 +447,21 @@ export default function LiveFleetMap({ token }) {
               }
             />
 
+            {/* Road-following route with duration/distance badge when a route is selected */}
+            {selectedRouteId && selectedRouteStops.length >= 2 && (
+              <RouteDirectionsLayer
+                stops={selectedRouteStops}
+                map={mapInstance}
+                strokeColor={visibleRoutes[0]?.color || "#3b1fff"}
+                showMarkers={true}
+              />
+            )}
+
             {/* Route Polylines & Ordered Stop Circles */}
             {visibleRoutes.map((route) => (
               <div key={route.id}>
-                {route.path.length >= 2 && (
+                {/* Only draw fallback straight polyline when viewing All Routes */}
+                {!selectedRouteId && route.path.length >= 2 && (
                   <PolylineF
                     path={route.path}
                     options={{

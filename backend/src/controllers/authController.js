@@ -1,94 +1,75 @@
 const { supabase, supabaseAdmin } = require("../config/supabase");
-const {
-  registerStudentSchema,
-  loginSchema,
-} = require("../validators/authValidator");
-
-const isEmailDomainAllowed = (email) => {
-  const rawList = process.env.ALLOWED_EMAIL_DOMAINS || "";
-  const allowedDomains = rawList
-    .split(",")
-    .map((d) => d.trim().toLowerCase())
-    .filter(Boolean);
-
-  // If allowlist is empty, allow any valid email format during setup
-  if (allowedDomains.length === 0) return true;
-
-  const domain = email.split("@")[1]?.toLowerCase();
-  return allowedDomains.includes(domain);
-};
 
 // POST /api/v1/auth/register
-const registerStudent = async (req, res, next) => {
+const register = async (req, res, next) => {
   try {
-    const { error: validationError, value } = registerStudentSchema.validate(
-      req.body,
-    );
-    if (validationError) {
-      return res
-        .status(400)
-        .json({ success: false, message: validationError.details[0].message });
-    }
+    const { full_name, email, enrollment_no, phone, password } = req.body;
 
-    const { full_name, email, password, university_id, phone } = value;
+    const { data: existingEnrollment } = await supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .eq("enrollment_no", enrollment_no)
+      .maybeSingle();
 
-    if (!isEmailDomainAllowed(email)) {
-      return res.status(400).json({
+    if (existingEnrollment) {
+      return res.status(409).json({
         success: false,
-        message: "Email domain is not in the authorized university allowlist.",
+        message: "This Enrollment ID is already registered.",
       });
     }
 
-    // 1. Register user via Supabase Auth (triggers email verification if enabled)
-    const { data: authData, error: authError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { full_name },
-      },
-    });
+    const { data: authData, error: authError } =
+      await supabaseAdmin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: {
+          full_name,
+          enrollment_no,
+          phone,
+          role: "student",
+        },
+      });
 
     if (authError) {
-      return res
-        .status(400)
-        .json({ success: false, message: authError.message });
+      return res.status(400).json({
+        success: false,
+        message: authError.message,
+      });
     }
 
-    if (!authData.user) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Registration could not be completed.",
-        });
-    }
+    const userId = authData.user.id;
 
-    // 2. Force role='student' and approval_status='pending'
+    // Always create students as pending (is_approved: false)
     const { data: profile, error: profileError } = await supabaseAdmin
       .from("profiles")
-      .insert({
-        id: authData.user.id,
-        full_name,
-        email,
-        university_id: university_id || null,
-        phone: phone || null,
-        role: "student",
-        approval_status: "pending",
-      })
-      .select("id, full_name, email, role, approval_status, university_id")
+      .upsert(
+        {
+          id: userId,
+          full_name,
+          email,
+          enrollment_no,
+          phone,
+          role: "student",
+          is_approved: false,
+        },
+        { onConflict: "id" },
+      )
+      .select("id, full_name, email, enrollment_no, phone, role, is_approved")
       .single();
 
     if (profileError) {
-      return res
-        .status(500)
-        .json({ success: false, message: profileError.message });
+      return res.status(500).json({
+        success: false,
+        message: profileError.message,
+      });
     }
 
     return res.status(201).json({
       success: true,
       message:
-        "Registration successful. Please verify your email and wait for admin approval.",
-      data: { profile },
+        "Registration submitted! Please wait for admin approval before signing in.",
+      data: profile,
     });
   } catch (err) {
     next(err);
@@ -98,50 +79,47 @@ const registerStudent = async (req, res, next) => {
 // POST /api/v1/auth/login
 const login = async (req, res, next) => {
   try {
-    const { error: validationError, value } = loginSchema.validate(req.body);
-    if (validationError) {
-      return res
-        .status(400)
-        .json({ success: false, message: validationError.details[0].message });
-    }
+    const { email, password } = req.body;
 
-    const { email, password } = value;
-    const { data: authData, error: authError } =
-      await supabase.auth.signInWithPassword({
-        email,
-        password,
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (error || !data?.session) {
+      return res.status(401).json({
+        success: false,
+        message: error?.message || "Invalid email or password.",
       });
-
-    if (authError || !authData.session) {
-      return res
-        .status(401)
-        .json({
-          success: false,
-          message: authError?.message || "Invalid credentials.",
-        });
     }
 
     const { data: profile, error: profileError } = await supabaseAdmin
       .from("profiles")
-      .select(
-        "id, full_name, email, phone, role, approval_status, university_id",
-      )
-      .eq("id", authData.user.id)
+      .select("*")
+      .eq("id", data.user.id)
       .single();
 
     if (profileError || !profile) {
-      return res
-        .status(403)
-        .json({ success: false, message: "User profile not found." });
+      return res.status(404).json({
+        success: false,
+        message: "User profile not found.",
+      });
+    }
+
+    // Block unapproved students from logging in
+    if (profile.role === "student" && profile.is_approved === false) {
+      return res.status(403).json({
+        success: false,
+        message:
+          "Your account is pending admin approval. Please wait for approval before signing in.",
+      });
     }
 
     return res.status(200).json({
       success: true,
-      message: "Login successful.",
       data: {
-        access_token: authData.session.access_token,
-        refresh_token: authData.session.refresh_token,
-        expires_at: authData.session.expires_at,
+        token: data.session.access_token,
+        user: data.user,
         profile,
       },
     });
@@ -151,11 +129,15 @@ const login = async (req, res, next) => {
 };
 
 // GET /api/v1/auth/me
-const getCurrentUser = async (req, res) => {
+const getMe = async (req, res) => {
   return res.status(200).json({
     success: true,
-    data: { profile: req.profile },
+    data: req.profile,
   });
 };
 
-module.exports = { registerStudent, login, getCurrentUser };
+module.exports = {
+  register,
+  login,
+  getMe,
+};
