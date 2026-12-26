@@ -177,9 +177,18 @@ const createRoute = async (req, res, next) => {
         .status(400)
         .json({ success: false, message: vErr.details[0].message });
 
+    // Strip optional map picker coords if public.routes doesn't have those columns yet
+    const {
+      origin_lat: _originLat,
+      origin_lng: _originLng,
+      destination_lat: _destLat,
+      destination_lng: _destLng,
+      ...routePayload
+    } = value;
+
     const { data, error } = await supabaseAdmin
       .from("routes")
-      .insert(value)
+      .insert(routePayload)
       .select("*")
       .single();
     if (error)

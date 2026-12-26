@@ -27,6 +27,10 @@ const createRouteSchema = Joi.object({
     .min(2)
     .max(100)
     .default("Arka Jain University Campus"),
+  origin_lat: Joi.number().min(-90).max(90).allow(null).optional(),
+  origin_lng: Joi.number().min(-180).max(180).allow(null).optional(),
+  destination_lat: Joi.number().min(-90).max(90).allow(null).optional(),
+  destination_lng: Joi.number().min(-180).max(180).allow(null).optional(),
   distance_km: Joi.number().positive().optional(),
   estimated_duration_mins: Joi.number().integer().positive().optional(),
 });

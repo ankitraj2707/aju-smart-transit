@@ -1,6 +1,8 @@
 const express = require("express");
 const {
   getMyTransport,
+  getAvailableRoutes,
+  selectMyRoute,
   getNotifications,
   getMyComplaints,
   createComplaint,
@@ -16,6 +18,8 @@ const router = express.Router();
 router.use(authenticate, authorizeRoles("student"));
 
 router.get("/my-transport", getMyTransport);
+router.get("/routes", getAvailableRoutes);
+router.patch("/my-route", selectMyRoute);
 router.get("/notifications", getNotifications);
 router.get("/complaints", getMyComplaints);
 router.post("/complaints", createComplaint);

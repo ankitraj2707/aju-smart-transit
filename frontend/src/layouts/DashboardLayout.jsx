@@ -5,6 +5,7 @@ import {
   Bus,
   LayoutDashboard,
   Map,
+  MessageSquareWarning,
   Route,
   Users,
   UserPlus,
@@ -24,6 +25,7 @@ const adminNav = [
   { to: "/admin/drivers", label: "Drivers", icon: UserPlus },
   { to: "/admin/buses", label: "Buses", icon: Bus },
   { to: "/admin/routes", label: "Routes & Stops", icon: Route },
+  { to: "/admin/complaints", label: "Complaints", icon: MessageSquareWarning },
   { to: "/admin/alerts", label: "Alerts & SOS", icon: Bell },
 ];
 

@@ -15,6 +15,12 @@ const {
   assignDriverResources,
 } = require("../controllers/adminDriverController");
 const {
+  listComplaints,
+  updateComplaint,
+  listEmergencyAlerts,
+  resolveEmergencyAlert,
+} = require("../controllers/adminSafetyController");
+const {
   authenticate,
   authorizeRoles,
 } = require("../middleware/authMiddleware");
@@ -44,5 +50,13 @@ router.post("/routes", createRoute);
 // Stops
 router.get("/stops", getStops);
 router.post("/stops", createStop);
+
+// Complaints
+router.get("/complaints", listComplaints);
+router.patch("/complaints/:id", updateComplaint);
+
+// Emergency Alerts (SOS / Breakdown)
+router.get("/emergency-alerts", listEmergencyAlerts);
+router.patch("/emergency-alerts/:id/resolve", resolveEmergencyAlert);
 
 module.exports = router;

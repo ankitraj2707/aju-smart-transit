@@ -13,7 +13,8 @@ import ApprovalsPage from "./dashboards/admin/ApprovalsPage";
 import DriversPage from "./dashboards/admin/DriversPage";
 import BusesPage from "./dashboards/admin/BusesPage";
 import RoutesPage from "./dashboards/admin/RoutesPage";
-import AlertsPage from "./dashboards/admin/AlertsPage";
+import AdminComplaintsPage from "./dashboards/admin/AdminComplaintsPage";
+import AdminAlertsPage from "./dashboards/admin/AdminAlertsPage";
 import StudentOverview from "./dashboards/student/StudentOverview";
 import StudentLiveMap from "./dashboards/student/StudentLiveMap";
 import StudentPassPage from "./dashboards/student/StudentPassPage";
@@ -50,7 +51,8 @@ export default function App() {
               <Route path="drivers" element={<DriversPage />} />
               <Route path="buses" element={<BusesPage />} />
               <Route path="routes" element={<RoutesPage />} />
-              <Route path="alerts" element={<AlertsPage />} />
+              <Route path="complaints" element={<AdminComplaintsPage />} />
+              <Route path="alerts" element={<AdminAlertsPage />} />
             </Route>
 
             {/* Student Dashboard */}

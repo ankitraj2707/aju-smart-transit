@@ -102,8 +102,10 @@ const startTrip = async (req, res, next) => {
       .select("*")
       .single();
 
-    if (error)
+    if (error) {
+      console.error("startTrip error:", error);
       return res.status(400).json({ success: false, message: error.message });
+    }
 
     await supabaseAdmin
       .from("buses")
@@ -197,8 +199,10 @@ const recordLocation = async (req, res, next) => {
       .select("*")
       .single();
 
-    if (error)
+    if (error) {
+      console.error("recordLocation error:", error);
       return res.status(400).json({ success: false, message: error.message });
+    }
 
     // Broadcast live location over Socket.IO to Admin & Student maps
     const io = req.app.get("io");
@@ -259,20 +263,24 @@ const reportBreakdown = async (req, res, next) => {
       });
     }
 
+    const issueText = `[${String(severity).toUpperCase()}] ${description.trim()}`;
+
     const { data, error } = await supabaseAdmin
       .from("maintenance")
       .insert({
         bus_id,
-        issue_description: description.trim(),
-        severity,
-        status: "reported",
+        issue_description: issueText,
         service_date: new Date().toISOString().slice(0, 10),
+        cost: 0,
+        status: "reported",
       })
       .select("*")
       .single();
 
-    if (error)
+    if (error) {
+      console.error("reportBreakdown error:", error);
       return res.status(400).json({ success: false, message: error.message });
+    }
     return res.status(201).json({ success: true, data });
   } catch (err) {
     next(err);
@@ -282,13 +290,15 @@ const reportBreakdown = async (req, res, next) => {
 // POST /api/v1/driver/emergency
 const triggerDriverSOS = async (req, res, next) => {
   try {
-    const { message, latitude, longitude } = req.body || {};
+    const { bus_id, trip_id, message, latitude, longitude } = req.body || {};
 
     const { data, error } = await supabaseAdmin
       .from("emergency_alerts")
       .insert({
         triggered_by: req.profile.id,
-        alert_type: "driver_sos",
+        bus_id: bus_id || null,
+        trip_id: trip_id || null,
+        alert_type: "sos",
         message: message?.trim() || "Driver triggered an emergency SOS alert.",
         latitude: latitude ?? null,
         longitude: longitude ?? null,
@@ -297,8 +307,10 @@ const triggerDriverSOS = async (req, res, next) => {
       .select("*")
       .single();
 
-    if (error)
+    if (error) {
+      console.error("triggerDriverSOS error:", error);
       return res.status(400).json({ success: false, message: error.message });
+    }
     return res.status(201).json({ success: true, data });
   } catch (err) {
     next(err);
